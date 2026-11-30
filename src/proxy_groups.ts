@@ -190,7 +190,13 @@ export function buildProxyGroups({
             ),
         },
         {
-            name: PROXY_GROUPS.AI_SERVICE,
+            name: PROXY_GROUPS.AI_CN,
+            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/AI.png`,
+            type: "select",
+            proxies: defaultProxiesDirect,
+        },
+        {
+            name: PROXY_GROUPS.AI_GLOBAL,
             icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/AI.png`,
             type: "select",
             proxies: buildList(

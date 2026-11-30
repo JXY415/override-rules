@@ -42,13 +42,21 @@ export const ruleProviders: Record<string, RuleProvider> = {
         url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/anthropic.yaml`,
         path: "./ruleset/Claude.yaml",
     },
-    AICatchAll: {
+    AICN: {
         type: "http",
         behavior: "classical",
         format: "yaml",
         interval: 86400,
-        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/all.yaml`,
-        path: "./ruleset/AICatchAll.yaml",
+        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/cn.yaml`,
+        path: "./ruleset/AICN.yaml",
+    },
+    AIGlobal: {
+        type: "http",
+        behavior: "classical",
+        format: "yaml",
+        interval: 86400,
+        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/global.yaml`,
+        path: "./ruleset/AIGlobal.yaml",
     },
     Emby: {
         type: "http",
