@@ -181,7 +181,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.CLAUDE,
-            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/04ProxySoft/claude.png`,
+            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/04ProxySoft/claude%281%29.png`,
             type: "select",
             proxies: buildList(
                 PROXY_GROUPS.SELECT,
@@ -191,7 +191,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.AI_CN,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/China.png`,
+            icon: `${CDN_URL}/gh/jdecked/twemoji@main/assets/72x72/1f916.png`,
             type: "select",
             proxies: defaultProxiesDirect,
         },
