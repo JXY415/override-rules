@@ -191,7 +191,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.AI_CN,
-            icon: `${CDN_URL}/gh/uhovohu/clash@main/icons/ai.png`,
+            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/03CNSoft/deepseek.png`,
             type: "select",
             proxies: defaultProxiesDirect,
         },
