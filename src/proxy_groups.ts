@@ -158,7 +158,7 @@ export function buildProxyGroups({
         landing
             ? {
                   name: PROXY_GROUPS.LANDING,
-                  icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Airport.png`,
+                  icon: `${CDN_URL}/gh/Semporia/Hand-Painted-icon@master/Universal/Map.png`,
                   type: "select",
                   ...(regexFilter
                       ? { "include-all": true, filter: LANDING_NODE_MATCHER.pattern }
@@ -181,7 +181,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.CLAUDE,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png`,
+            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/04ProxySoft/claude.png`,
             type: "select",
             proxies: buildList(
                 PROXY_GROUPS.SELECT,
@@ -191,7 +191,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.AI_CN,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/AI.png`,
+            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/China.png`,
             type: "select",
             proxies: defaultProxiesDirect,
         },
@@ -391,7 +391,7 @@ export function buildProxyGroups({
         // ========================================
         {
             name: PROXY_GROUPS.RESIDENTIAL,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Airport.png`,
+            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/05icon/home.png`,
             type: "select",
             "include-all": true,
             filter: LANDING_NODE_MATCHER.pattern,
