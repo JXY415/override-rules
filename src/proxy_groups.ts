@@ -191,7 +191,7 @@ export function buildProxyGroups({
         },
         {
             name: PROXY_GROUPS.AI_CN,
-            icon: `${CDN_URL}/gh/jdecked/twemoji@main/assets/72x72/1f916.png`,
+            icon: `${CDN_URL}/gh/uhovohu/clash@main/icons/ai.png`,
             type: "select",
             proxies: defaultProxiesDirect,
         },
