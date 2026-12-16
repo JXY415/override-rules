@@ -1,19 +1,25 @@
-## JXY415 的 Mihomo/Substore 覆写规则
+## JXY415 的 Clash 与 Loon 分流规则
 
 [![](https://data.jsdelivr.com/v1/package/gh/JXY415/override-rules/badge?style=rounded)](https://www.jsdelivr.com/package/gh/JXY415/override-rules)
 
-本仓库为 Mihomo/Substore 设计，提供高效、灵活的覆写规则（**不建议用于 Stash**）。核心特色如下：
+基于 [powerfullz/override-rules](https://github.com/powerfullz/override-rules) 定制。Clash（Mihomo）和 Sub-Store 可使用动态 JS 或静态 YAML 覆写，Loon 提供可复制到现有配置的四个区块。两端共用业务分流、策略组和节点筛选定义。
 
-* 集成 [SukkaW/Surge](https://github.com/SukkaW/Surge) 与 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) 等优质规则，兼容性强，覆盖面广。
-* 针对 Truth Social、E-Hentai、TikTok、加密货币等场景，新增专用分流规则，满足多样化需求。
-* 精简冗余，结构清晰，维护便捷。
-* 深度融合 [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) GeoSite/GeoIP，分流更精准。
-* IP 规则默认添加 `no-resolve`，有效减少本地 DNS 解析，提升速度与隐私。
-* 动态覆写：自动识别节点国家/地区，仅生成实际存在的分组，节点名称实时枚举，配置更智能。
-
-> 本项目为本人自用，欢迎交流建议（Issue/PR）。如无特殊反馈，将优先满足个人需求与体验优化。
+- 使用 [Bojin](https://surge.bojin.co/) 应用列表、Shunt_Rules 的 Google Drive MRS、Loyalsoldier 的 GFWList 和 MMDB、217heidai 广告规则。节点订阅仍由用户提供。
+- 默认同时提供 Auto、Select 和家宽选择。支持按地区负载均衡、链式代理、广告开关和 15 个地区。没有对应节点的分组会从动态结果隐藏。
+- 地区识别采用简洁单层关键词（国旗、全称、城市/专线别名、代码、单字），仅对易与线路后缀冲突的土耳其 `TR` 做防串组，与 Loon 过滤写法一致。JS 和 YAML 使用相同逻辑。
+- 查看[策略组默认项、候选节点、分流顺序与两端差异](docs/ROUTING.md)。
 
 ### 使用方法
+
+**Loon 分流与策略组**
+
+1. 获取 [预览版](https://github.com/JXY415/override-rules/blob/preview/loon/Loon.lcf) 或 [正式版](https://github.com/JXY415/override-rules/blob/dist/loon/Loon.lcf)。本地开发可运行 `npm run generate:loon`，输出为 `loon/Loon.lcf`。生成器不读取个人配置或订阅。
+2. 备份现有配置，分别替换 `[Proxy Group]`、`[Remote Filter]`、`[Rule]`、`[Remote Rule]` 四段，保留下一段的标题。片段不能作为完整配置导入。替换前请另存这四段中的个人规则，替换后按需加回。
+3. 检查地区组是否有可用节点，以及插件是否引用旧组名。需要完整版广告过滤时，在 `[Remote Rule]` 中注释 Lite 行并取消 Full 行的注释。两者只启用一项。
+
+- 默认沿用 Clash 的策略组、图标和规则顺序，另保留 [Apple Intelligence](https://github.com/Badakonpro/AppleIntelligence-Rules)。广告使用 217heidai Lite，Google Drive 使用 Shunt_Rules 的 LSR，GFWList 使用 Loyalsoldier 的两列规则。广告排在订阅规则首位，插件仍可能先匹配。
+- 部分 Bojin 列表含 `DOMAIN-WILDCARD`，按 [Loon 规则文档](https://nsloon.app/docs/Rule/) 需要 build 1008 或更高。服务 IP 分类依赖原有的 Loyalsoldier Country.mmdb。
+- 采用 600 秒测速间隔和 100 毫秒容差，测速地址沿用原配置。15 个地区均预先生成，订阅缺少对应节点时部分组可能为空。检查原有插件等是否引用旧组名，例如 `美国节点Auto` 现为 `美国节点 Auto`。
 
 **Clash Party/Sparkle**
 
@@ -30,78 +36,54 @@
 
 直接复制需要的 YAML 格式覆写粘贴到覆写规则部分（无法自动更新）。
 
+已有本地订阅时，可以只生成一份按节点名称裁剪的覆写。示例保留 TUN、允许 QUIC，默认使用 Fake-IP、Lite 广告、关闭 IPv6、链式代理和 LB。
+
+```powershell
+npm run build
+npm run generate -- --profile "D:\path\profile.yaml" --tun --quic
+```
+
+输出为 `local-overrides/Clash-Verge.yaml`，仅用于订阅的合并覆写，不含代理凭据及节点列表。仅支持内含 `proxies` 的本地 YAML。可按需省去 `--tun`、`--quic` 或添加 `--ipv6`。已生成的组会用正则匹配更新后的节点。地区、家宽或低倍率组有增减时，重新生成并替换覆写。
+
 **SubStore**
 
 参考[最速 Substore 订阅管理指南](https://blog.l3zc.com/2025/03/clash-subscription-convert/)。
 
-2025/06/17 更新：新增 JavaScript 格式覆写，更易于维护，已经成为首选方式。JavaScript 格式覆写支持在脚本链接末尾加入`#`以传入参数，传入多个参数时，用`&`分隔，例如`#landing=true&grouptype=2`。
+在脚本地址末尾用 `#` 传参，多个参数用 `&` 分隔。布尔值支持 `true/false` 或 `1/0`。未发布的本地变更请用 `npm run build` 生成的 `convert.js` 或 `convert.min.js`，远程链接仅反映已部署的版本。
 
-目前支持的参数：
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `lb` | 0 | 0 不建 LB 组，1 一致性哈希，2 粘性会话，3 轮询。只给六个常用地区增加 LB |
+| `adblock` | 1 | 0 跳过广告规则并隐藏广告组，1 Lite，2 Full。广告组选择 DIRECT 会直接放行命中请求 |
+| `landing` | false | 生成前置代理与落地节点组。仅为已有落地节点或依赖生成可用组，详见下文 |
+| `regex` | false | 设为 true 时按订阅确定可用分组，再由内核通过 include-all 和正则筛选节点 |
+| `threshold` | 0 | 地区节点数低于此值时隐藏该地区组，手动选择仍可用 |
+| `ipv6` | false | 启用 IPv6 支持 |
+| `full` | false | 输出额外的端口、控制接口等内核配置。开启前检查局域网访问和监听范围 |
+| `keepalive` | false | 完整配置的 TCP Keep Alive |
+| `fakeip` | true | DNS 使用 fake-ip，false 使用 redir-host |
+| `quic` | false | 默认拒绝 UDP 443，true 时取消该规则 |
+| `tun` | false | 启用 TUN 模式 |
 
-*   `grouptype`：地区代理组类型（0=手动选择 select，1=自动测速 url-test，2=负载均衡 load-balance，默认 0）
-*   `landing`：启用落地节点功能（如机场家宽/星链/落地分组，默认 false）[^landing]
-*   `ipv6`：启用 IPv6 支持（默认 false）
-*   `full`：生成完整配置（适合纯内核启动，默认 false）
-*   `keepalive`：启用 TCP Keep Alive（默认 false）[^fn2]
-*   `fakeip`：DNS 增强模式使用 `fake-ip` 而不是 `redir-host`（开启后可能有助于解决 TUN 模式无法上网的问题；未传参时默认 `true`，显式传 `false` 时使用 `redir-host`）
-*   `quic`：允许 QUIC 流量（UDP 443，默认 false）[^quic]
-*   `regex`：各国家/地区代理组改用 `include-all` + 正则过滤模式，由 Mihomo 内核在运行时按正则动态筛选节点，而非在脚本执行时枚举节点名称（默认 false）[^regex]
-*   `tun`：启用 TUN 模式（gvisor 栈，自动配置路由排除地址与 DNS 劫持，默认 false）
-*   `threshold`：国家/地区节点数量小于该值时不显示分组（默认 0）
+**旧链接迁移**：显式 `grouptype=0/1/2` 分别生成单个手动、测速或粘性负载均衡地区组。`loadbalance=true/false` 对应旧模式 2/1。优先级为 `lb` 高于 `grouptype` 高于 `loadbalance`。想使用新分组，请移除旧参数或显式传 `lb=0`。组名变化后检查客户端已保存的选择。
 
-> **向后兼容**：旧的 `loadbalance` 参数仍然可用。当 `grouptype` 未指定时，`loadbalance=true` 等价于 `grouptype=2`，`loadbalance=false` 等价于 `grouptype=1`。
-
-[^landing]: 注意在默认的枚举模式下，如果没有符合条件的落地节点（e.g 名称中带有「家宽」、「落地」等关键词的节点），内核会无法启动。
-[^quic]: 默认屏蔽了 QUIC 流量防止节点 UDP 性能不佳影响上网体验，如果确信节点质量良好，建议设置为 true。
-[^regex]: 默认情况下覆写脚本会直接把节点都筛选好，如果想让内核来筛（比如，你在 Clash Party 客户端里额外添加了自建节点，想直接通过正则表达式筛选进入配置文件）那就打开吧。
-
-说明：支持字符串 true/false 或 1/0；。注：预生成的 YAML 格式覆写（`yamls/` 目录）固定使用正则模式，不受此参数影响。
-
-[^fn2]: 无特殊需求不要启用，否则会造成[移动设备异常耗电问题](https://github.com/vernesong/OpenClash/issues/2614)。
-
-#### JS 覆写使用示例
-
-想要国家/地区代理组自动选择延迟最低的节点，使用`grouptype=1`参数，在 Substore「脚本操作」处填入脚本链接：
-
-```
-https://cdn.jsdelivr.net/gh/JXY415/override-rules/convert.min.js#grouptype=1
-```
-
-有链式代理和多个节点提供商之间负载均衡的需求，使用`landing=true&grouptype=2`两个参数：
-
-```
-https://cdn.jsdelivr.net/gh/JXY415/override-rules/convert.min.js#landing=true&grouptype=2
-```
-
-如果想第一时间体验最新加入的 ~~Bug~~ 功能，可以使用 preview 分支的 Github Raw 链接：
-
-```
-https://raw.githubusercontent.com/JXY415/override-rules/refs/heads/preview/convert.min.js
-```
+- 默认新版加 Lite 广告：`convert.min.js#lb=0&adblock=1`
+- 开启一致性哈希和完整广告：`convert.min.js#lb=1&adblock=2`
+- 链式代理并关闭广告：`convert.min.js#landing=true&adblock=0`
 
 ### 关于 DNS 泄露的说明
 
 很多人问用了这覆写规则跑 DNS 泄露测试说会泄露，为此我写了一篇文章澄清一些误解，具体请看[「关于 DNS 泄露及其相关误解的说明」](https://blog.l3zc.com/2026/05/dns-leak-misunderstanding/)。
 
-### 关于部分特殊代理组的说明
+### 策略组与分流
 
-**国内 AI 与海外 AI**分别使用 `cn.yaml` 和 `global.yaml`。国内 AI 默认直连，覆盖 `trae.cn` 等服务，也可手动选择代理。海外 AI 默认跟随「选择代理」。OpenAI 和 Claude 各有独立策略组，优先匹配。[AI 规则集来源](https://github.com/VPSDance/ai-proxy-rules#规则订阅)
-
-**EMBY**：提供独立的 Emby 分流选择组，接入 [blackmatrix7 的 Emby 规则集](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Clash/Emby)，并额外匹配 `xueshan.liminalnet.com`。这些规则位于通用 CDN、GFW 和 GeoIP 分流之前；公共规则集无法覆盖所有自建服务器，其他服务器可在 `src/rules.ts` 中按域名补充。
-
-**静态资源**：包含所有常见静态资源 CDN 域名、对象存储域名。大部分网站的静态资源（如图片、视频、音频、字体、JS、CSS）都有独立域名、不设置风控措施、不设置鉴权，这些静态资源可以使用 IP 不一定干净（例如 IDC 类 IP）、但是带宽更大、延时更低、而且有和大部分主流 CDN（如 Cloudflare、Akamai、Fastly、EdgeCast）在 IXP 有互联的网络出口。一般就实践经验来看，在正常上网中这部分域名产生的流量占据约 70% 左右。如果你在使用商业性质的远端策略服务提供商、且该服务上提供了低倍率节点，你可以将这部分域名分流至低倍率节点以节省流量。[^fn1]
-
-[^fn1]: 来源：[我有特别的 Surge 配置和使用技巧](https://blog.skk.moe/post/i-have-my-unique-surge-setup/)
-
-**搜狗输入**：默认放行，作用是避免搜狗输入法将你输入的每一个字符自动收集并通过`get.sogou.com/q`等域名回传。隐私担忧者可以将其设置为`REJECT`，开启后会影响搜狗输入法账号同步、词库更新、问题反馈，但语音输入等其他功能可以正常使用。
-
-~~**Play 商店修复**：~~ 修复国行设备因使用`services.googleapis.cn`域名导致的 Google Play 下载应用时的「等待中…」问题。详见：[「Google Play 商店的国内 CDN：从密码学入门到分流策略优化」](https://blog.l3zc.com/2025/03/chinese-cdn-used-by-playstore/)，已经是默认行为。
-
-~~**Steam 修复**：~~ 用于让 Steam 客户端调用国内 CDN 及 P2P 网络下载，节省大量流量，已经是默认行为。
+- `选择代理` 默认选择全局自动测速。测速地址为 `http://www.gstatic.com/generate_204`，间隔 120 秒，容差 50 ms，测试超时 3000 ms。`Final` 默认跟随选择代理，也可切换直连。
+- 业务组先于通用分流，最后依次为 GFWList、国内域名、Telegram 和 Netflix IP、国内 IP、Final。地区节点 Auto 和 Select 都包含同地区的家宽节点。自动测速可能改变出口，需固定节点时选择 Select。
+- `Country.mmdb` 使用 Loyalsoldier 完整版。若客户端已有同名旧文件，切换后请核对实际加载的数据库。DNS 的 GeoSite 过滤仍使用 MetaCubeX。
 
 ### 关于链式代理的说明
 
-若有链式代理需求，直接在 JS 链接后加 `landing=true` 参数即可（例如：`convert.min.js#landing=true`）。这样会新增「落地节点」和「前置代理」两个代理组，其中「落地节点」会自动匹配名称包含「家宽」「家庭宽带」「落地」「Starlink/星链」等关键词的节点，其他诸如「香港节点」等国家/地区分组会自动剔除这些落地节点。「家宽节点」使用同一套匹配条件；仅带「商宽」或「商业宽带」标签的节点按地区正常归类。关闭 `landing` 后，「家宽节点」仍会匹配，家宽节点也会正常进入国家/地区分组。需要被链式代理的落地节点请在你的订阅里为该节点配置 `dialer-proxy: "前置代理"`，示例：
+`landing=true` 不会改写订阅中的节点。需要中转的节点请在订阅中设置 `dialer-proxy: 前置代理`，并在前置组选择独立的中转节点，默认 DIRECT。普通地区组保持家宽可见，前置组排除家宽和已知的拨号依赖。静态覆写看不到真实节点配置，需要为链式出口加「落地」等标签，避免误选为前置。示例：
 
 ```yaml
 proxies:
@@ -116,34 +98,16 @@ proxies:
 
 ### 关于自动生成的 YAML 格式覆写
 
-除了直接引用动态构建的 JS 覆写脚本外，你也可以使用预先生成好的静态 YAML 覆写文件。这适用于某些不支持执行 JS 的客户端（例如旧版的 Clash Verge）。
+`npm run artifacts` 生成 JS、`yamls/` 下的覆写文件和 `loon/Loon.lcf`。静态覆写固定使用正则模式，不包含构建用的模拟节点。订阅缺少某地区时，静态组可能为空。适合需要完整预置组的客户端，若要自动隐藏空组请使用 JS。
 
-> [!NOTE]
-> 为了保持代码仓库的纯净，`main` 主分支不再跟踪和提交生成的产物文件（如 `convert.js` 和 `yamls/`）。
-> 这些构建产物目前统一由 Github Actions 的 Release 工作流在发布 `v*` 版本时，构建并自动推送到当前分支及 Release 中；工作流会自动根据 Tag（例如 `v2.1.0`）同步 `package.json` / `package-lock.json` 的版本号，无需手动改版本。
-
-获取 YAML 覆写文件的链接格式如下：
-
-- **最新正式版**：`/yamls/*.yaml` (默认主分支或不带分支名)
-- **特定历史版本**：`@vX.Y.Z/yamls/*.yaml`
-
-文件命名规则依据支持的开关参数穷举，格式如下：
+新文件名用 `lb-{0|1|2|3}_adblock-{0|1|2}`，其余七个开关各取 0 或 1。保留旧 `gt-{0|1|2}` 文件名，旧组合默认 Lite。新版共 1536 种，旧版 384 种。
 
 ```text
-config_gt-{0|1|2}_landing-{0|1}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_tun-{0|1}.yaml
+config_lb-0_adblock-1_landing-0_ipv6-0_full-0_keepalive-0_fakeip-1_quic-0_tun-0.yaml
+config_gt-0_landing-0_ipv6-0_full-0_keepalive-0_fakeip-1_quic-0_tun-0.yaml
 ```
 
-**获取示例（开启 full，其余关闭）：**
-```text
-https://cdn.jsdelivr.net/gh/JXY415/override-rules/yamls/config_gt-0_landing-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
-```
-
-**固定版本获取示例：**
-```text
-https://cdn.jsdelivr.net/gh/JXY415/override-rules@v0.1.0/yamls/config_gt-0_landing-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_tun-0.yaml
-```
-
-*注：CI 生成 YAML 时会使用虚拟节点覆盖 `countriesMeta` 中已支持的国家/地区，因此静态 YAML 会固定包含这些地区分组；但它仍无法像 JS 动态脚本那样按你的实际节点名称临时识别新增地区或异常命名。为了最高效的分流体验，仍强烈推荐使用 JS 覆写。*
+运行 `npm test` 验证 JS 和 Loon 片段，`npm run lint` 检查代码。构建产物由工作流部署到 preview 或 dist 分支。
 
 ### 如何自定义与贡献
 
