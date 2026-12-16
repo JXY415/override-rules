@@ -1,60 +1,74 @@
-import { PROXY_GROUPS } from "./constants";
+import type { FeatureFlags, RuleProvider } from "./types";
+import { provider } from "./rule_providers";
 
-const baseRules = [
-    `DST-PORT,22,${PROXY_GROUPS.SSH}`,
-    `GEOIP,private,DIRECT,no-resolve`,
-    `RULE-SET,ADBlock,${PROXY_GROUPS.AD_BLOCK}`,
-    `RULE-SET,AdditionalFilter,${PROXY_GROUPS.AD_BLOCK}`,
-    `DOMAIN-SUFFIX,truthsocial.com,${PROXY_GROUPS.TRUTH_SOCIAL}`,
-    `RULE-SET,OpenAI,${PROXY_GROUPS.OPENAI}`,
-    `RULE-SET,Claude,${PROXY_GROUPS.CLAUDE}`,
-    `RULE-SET,AICN,${PROXY_GROUPS.AI_CN}`,
-    `RULE-SET,AIGlobal,${PROXY_GROUPS.AI_GLOBAL}`,
-    `DOMAIN,xueshan.liminalnet.com,${PROXY_GROUPS.EMBY}`,
-    `RULE-SET,Emby,${PROXY_GROUPS.EMBY}`,
-    `GEOSITE,bilibili,${PROXY_GROUPS.BILIBILI}`,
-    `GEOSITE,youtube,${PROXY_GROUPS.YOUTUBE}`,
-    `GEOSITE,telegram,${PROXY_GROUPS.TELEGRAM}`,
-    `GEOIP,telegram,${PROXY_GROUPS.TELEGRAM},no-resolve`,
-    `GEOSITE,xbox,${PROXY_GROUPS.XBOX}`,
-    `GEOSITE,github,${PROXY_GROUPS.GITHUB}`,
-    `GEOSITE,netflix,${PROXY_GROUPS.NETFLIX}`,
-    `GEOSITE,twitch,${PROXY_GROUPS.TWITCH}`,
-    `GEOIP,netflix,${PROXY_GROUPS.NETFLIX},no-resolve`,
-    `GEOSITE,spotify,${PROXY_GROUPS.SPOTIFY}`,
-    `GEOSITE,bahamut,${PROXY_GROUPS.BAHAMUT}`,
-    `GEOSITE,pikpak,${PROXY_GROUPS.PIKPAK}`,
-    `GEOSITE,twitter,${PROXY_GROUPS.TWITTER}`,
-    `RULE-SET,TikTok,${PROXY_GROUPS.TIKTOK}`,
-    `RULE-SET,EHentai,${PROXY_GROUPS.EHENTAI}`,
-    `GEOSITE,category-porn,${PROXY_GROUPS.EHENTAI}`,
-    `RULE-SET,SteamFix,DIRECT`,
-    `RULE-SET,GoogleFCM,DIRECT`,
-    `GEOSITE,google-play@cn,DIRECT`,
-    `GEOSITE,microsoft@cn,DIRECT`,
-    `GEOSITE,apple,${PROXY_GROUPS.APPLE}`,
-    `GEOSITE,microsoft,${PROXY_GROUPS.MICROSOFT}`,
-    `GEOSITE,google,${PROXY_GROUPS.GOOGLE}`,
-    `RULE-SET,Crypto,${PROXY_GROUPS.CRYPTO}`,
-    `RULE-SET,StaticResources,${PROXY_GROUPS.STATIC_RESOURCES}`,
-    `RULE-SET,CDNResources,${PROXY_GROUPS.STATIC_RESOURCES}`,
-    `RULE-SET,AdditionalCDNResources,${PROXY_GROUPS.STATIC_RESOURCES}`,
-    `RULE-SET,GFWList,${PROXY_GROUPS.SELECT}`,
-    `GEOIP,cn,DIRECT`,
-    `MATCH,${PROXY_GROUPS.FINAL}`,
-];
+// 顺序决定优先级。业务组的面板排序见 selectors.ts。
+const routes = [
+    ["openai", "OpenAI"],
+    ["anthropic", "Claude"],
+    ["google-gemini", "Gemini"],
+    // ["apple-intelligence", "Apple Intelligence"],
+    ["category-ai-cn", "国内 AI"],
+    ["category-ai-!cn", "海外 AI"],
+    ["binance", "Binance"],
+    ["okx", "OKX"],
+    ["redotpay", "RedotPay"],
+    ["bybit", "Bybit"],
+    ["category-cryptocurrency", "加密货币"],
+    ["youtube", "YouTube"],
+    ["netflix", "Netflix"],
+    ["disney", "Disney+"],
+    ["category-emby", "EMBY"],
+    ["tiktok", "TikTok"],
+    ["twitch", "Twitch"],
+    ["spotify", "Spotify"],
+    ["bilibili", "哔哩哔哩"],
+    ["bahamut", "巴哈姆特"],
+    ["ehentai", "Private"],
+    ["category-porn", "Private"],
+    ["telegram", "Telegram"],
+    ["twitter", "X"],
+    ["category-social-media-!cn", "海外社交"],
+    ["category-communication", "海外通信"],
+    ["microsoft@cn", "DIRECT"],
+    ["github", "GitHub"],
+    ["onedrive", "OneDrive"],
+    ["GoogleDrive", "Google Drive"],
+    ["pikpak", "PikPak"],
+    ["category-dev", "开发服务"],
+    ["steam@cn", "DIRECT"],
+    ["category-game-platforms-download@cn", "DIRECT"],
+    ["category-games-!cn@cn", "DIRECT"],
+    ["category-game-platforms-download", "游戏下载"],
+    ["steam", "Steam"],
+    ["xbox", "Xbox"],
+    ["category-games-!cn", "海外游戏"],
+    ["category-entertainment", "国际娱乐"],
+    ["googlefcm", "DIRECT"],
+    ["google-play@cn", "DIRECT"],
+    ["google", "谷歌服务"],
+    ["apple", "苹果服务"],
+    ["microsoft", "微软服务"],
+    ["GFWList", "选择代理"],
+    ["cn", "DIRECT"],
+] as const;
 
-/**
- * 构建最终的规则列表。
- *
- * @param {Object} params - 构建参数
- * @param {boolean} params.quicEnabled - 是否启用 QUIC（如未启用会插入 UDP:443 拦截规则）
- * @returns {string[]} 规则字符串数组
- */
-export function buildRules({ quicEnabled }: { quicEnabled: boolean }): string[] {
-    const ruleList = [...baseRules];
-    if (!quicEnabled) {
-        ruleList.unshift("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
+export function buildRouting(flags: FeatureFlags) {
+    const rules = ["GEOIP,private,DIRECT,no-resolve"];
+    const providers: Record<string, RuleProvider> = {};
+    if (!flags.quicEnabled) rules.push("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT");
+    function route(id: string, target: string) {
+        providers[id] = provider(id);
+        rules.push(`RULE-SET,${id},${target}`);
     }
-    return ruleList;
+    if (flags.adblock) route(flags.adblock === 1 ? "AdLite" : "AdFull", "广告拦截");
+    for (const [id, target] of routes) {
+        route(id, target);
+    }
+    rules.push(
+        "GEOIP,TELEGRAM,Telegram,no-resolve",
+        "GEOIP,NETFLIX,Netflix,no-resolve",
+        "GEOIP,CN,DIRECT",
+        "MATCH,Final"
+    );
+    return { rules, "rule-providers": providers };
 }

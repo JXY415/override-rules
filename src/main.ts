@@ -1,131 +1,31 @@
 /*!
-Substore 订阅转换脚本（基于 powerfullz/override-rules 修改）
+Substore / Mihomo 覆写脚本（基于 powerfullz/override-rules 修改）
 https://github.com/JXY415/override-rules
-
-支持的传入参数：
-- grouptype: 地区代理组类型（0=select 手动选择, 1=url-test 自动测速, 2=load-balance 负载均衡，默认 0）
-  - 向后兼容：若未传 grouptype 但传了 loadbalance，则 loadbalance=true 映射为 grouptype=2，loadbalance=false 映射为 grouptype=1
-- landing: 启用落地节点功能（如机场家宽/星链/落地分组，默认 false）
-- ipv6: 启用 IPv6 支持（默认 false）
-- tun: 启用 TUN 模式（默认 false）
-- full: 输出完整配置（适合纯内核启动，默认 false）
-- keepalive: 启用 tcp-keep-alive（默认 false）
-- fakeip: DNS 使用 FakeIP 模式（默认 true；传 false 时为 RedirHost）
-- quic: 允许 QUIC 流量（UDP 443，默认 false）
-- threshold: 地区节点数量小于该值时不显示分组 (默认 0)
-- regex: 使用正则过滤模式（include-all + filter）写入各地区代理组，而非直接枚举节点名称（默认 false）
-
-源码已迁移至 `src/*.ts`。
+lb=0/1/2/3：关闭 / 一致性哈希 / 粘性会话 / 轮询
+adblock=0/1/2：关闭 / Lite（默认） / Full
+可选 landing、ipv6、full、keepalive、fakeip、quic、regex、tun、threshold。
+兼容旧 grouptype 和 loadbalance 参数，显式 lb 优先。
 */
-
-import { CDN_URL, PROXY_GROUPS } from "./constants";
 import { buildFeatureFlags } from "./args";
-import { buildCountryProxyGroups, buildProxyGroups } from "./proxy_groups";
-import {
-    getCountryGroupNames,
-    parseCountries,
-    parseLowCost,
-    parseNodesByLanding,
-    stripNodeSuffix,
-} from "./node_parser";
-import { buildRules } from "./rules";
-import { ruleProviders } from "./rule_providers";
+import { buildProxyGroups } from "./proxy_groups";
+import { buildRouting } from "./rules";
 import { buildDns, snifferConfig } from "./dns";
 import { buildTunConfig } from "./tun";
-import { buildBaseLists } from "./selectors";
 import type { ClashConfig, ScriptArgs } from "./types";
 
+const geoBase = "https://raw.githubusercontent.com/Loyalsoldier/geoip/release";
 const geoxURL = {
-    geoip: `${CDN_URL}/gh/MetaCubeX/meta-rules-dat@release/geoip.dat`,
-    geosite: `${CDN_URL}/gh/MetaCubeX/meta-rules-dat@release/geosite.dat`,
-    mmdb: `${CDN_URL}/gh/MetaCubeX/meta-rules-dat@release/country.mmdb`,
-    asn: `${CDN_URL}/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb`,
+    mmdb: geoBase + "/Country.mmdb",
+    asn: geoBase + "/GeoLite2-ASN.mmdb",
+    // DNS fake-ip-filter 仍引用 geosite:private 和 connectivity-check。
+    geosite: "https://gcore.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat",
 };
-
 declare const $arguments: ScriptArgs;
-
-function getRawArgs(): ScriptArgs {
-    try {
-        return $arguments;
-    } catch {
-        console.log("[override-rules 覆写脚本] 未检测到传入参数，使用默认参数。", {});
-        return {};
-    }
-}
-
-const rawArgs = getRawArgs();
-const {
-    groupType,
-    landing,
-    ipv6Enabled,
-    fullConfig,
-    keepAliveEnabled,
-    fakeIPEnabled,
-    quicEnabled,
-    regexFilter,
-    tunEnabled,
-    countryThreshold,
-} = buildFeatureFlags(rawArgs);
-
+const flags = buildFeatureFlags(typeof $arguments === "undefined" ? {} : ($arguments ?? {}));
 function main(config: ClashConfig): ClashConfig {
-    const countryInfo = parseCountries(config, landing);
-    const lowCostNodes = parseLowCost(config);
-    const countryGroupNames = getCountryGroupNames(countryInfo, countryThreshold);
-    const countries = stripNodeSuffix(countryGroupNames);
-
-    const { landingNodes, nonLandingNodes } = landing
-        ? parseNodesByLanding(config)
-        : { landingNodes: [], nonLandingNodes: [] };
-
-    const {
-        defaultProxies,
-        defaultProxiesDirect,
-        defaultSelector,
-        defaultFallback,
-        frontProxySelector,
-    } = buildBaseLists({
-        landing,
-        lowCostNodes,
-        countryGroupNames,
-        nonLandingNodes,
-        regexFilter,
-    });
-
-    const countryProxyGroups = buildCountryProxyGroups({
-        countries,
-        landing,
-        groupType,
-        regexFilter,
-        countryInfo,
-    });
-
-    const proxyGroups = buildProxyGroups({
-        landing,
-        regexFilter,
-        groupType,
-        countries,
-        countryProxyGroups,
-        lowCostNodes,
-        landingNodes,
-        defaultProxies,
-        defaultProxiesDirect,
-        defaultSelector,
-        defaultFallback,
-        frontProxySelector,
-    });
-
-    const globalProxies = proxyGroups.map((item) => String(item.name));
-    proxyGroups.push({
-        name: PROXY_GROUPS.GLOBAL,
-        icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Global.png`,
-        "include-all": true,
-        type: "select",
-        proxies: globalProxies,
-    });
-
-    const finalRules = buildRules({ quicEnabled });
-
+    const { fullConfig, ipv6Enabled, keepAliveEnabled, fakeIPEnabled, tunEnabled } = flags;
     return {
+        ...config,
         proxies: config.proxies,
         ...(fullConfig && {
             "mixed-port": 7890,
@@ -143,17 +43,15 @@ function main(config: ClashConfig): ClashConfig {
             "geodata-loader": "standard",
             "external-controller": ":9999",
             "disable-keep-alive": !keepAliveEnabled,
-            profile: { "store-selected": true },
         }),
-        "proxy-groups": proxyGroups,
-        "rule-providers": ruleProviders,
-        rules: finalRules,
+        profile: { ...config.profile, "store-selected": true },
+        "proxy-groups": buildProxyGroups(config.proxies ?? [], flags),
+        ...buildRouting(flags),
         sniffer: snifferConfig,
         dns: buildDns({ fakeIPEnabled, ipv6Enabled }),
-        tun: buildTunConfig(tunEnabled),
-        "geodata-mode": true,
+        tun: { ...config.tun, ...buildTunConfig(tunEnabled) },
+        "geodata-mode": false,
         "geox-url": geoxURL,
     };
 }
-
 (globalThis as Record<string, unknown>).main = main;

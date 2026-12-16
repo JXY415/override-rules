@@ -4,8 +4,7 @@
  * 组合不同参数调用其 main(config) 生成 Clash/Stash 配置，并输出为 YAML 文件。
  *
  * 支持的布尔参数在下面的 FLAGS 数组中定义，与 convert.js 内保持一致。
- * grouptype 参数（0=select, 1=url-test, 2=load-balance）控制代理组类型。
- * 生成所有可能的参数组合（布尔标志 × grouptype），文件名基于参数动态生成。
+ * 按 lb、adblock 和布尔标志生成，同时兼容旧 gt 文件名。
  *
  * 可通过环境变量 LIMIT_COMBOS（整数）限制生成前 N 个组合。
  */
@@ -24,7 +23,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
-import { countriesMeta } from "../../src/constants";
+import { regions } from "../../src/constants";
 import type { ClashConfig, ProxyNode } from "../../src/types";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -44,11 +43,12 @@ type FlagArgs = Record<FlagName, boolean>;
 const GROUPTYPE_VALUES = [0, 1, 2] as const;
 type GroupTypeValue = (typeof GROUPTYPE_VALUES)[number];
 
-type GeneratorScriptArgs = { [K in FlagName]: boolean } & { regex: true; grouptype: string };
+type Variant = { grouptype: GroupTypeValue } | { lb: number; adblock: number };
+type GeneratorScriptArgs = FlagArgs & { regex: true } & Variant;
 
 interface ComboArgs {
     flags: FlagArgs;
-    grouptype: GroupTypeValue;
+    variant: Variant;
 }
 
 interface VmSandbox extends Record<string, unknown> {
@@ -78,12 +78,18 @@ function loadFakeConfig(): ClashConfig {
 
 function addCountryCoverageProxies(proxies: ProxyNode[]): ProxyNode[] {
     const seen = new Set(proxies.map((proxy) => proxy.name));
-    const coverageProxies = Object.keys(countriesMeta)
+    const coverageProxies = regions
         .map((country) => `${country}01`)
         .filter((name) => !seen.has(name))
         .map((name) => ({ name }));
 
-    return [...proxies, ...coverageProxies];
+    // 预生成的 YAML 必须保留动态家宽、低倍率和其他地区过滤器。
+    return [
+        ...proxies,
+        ...coverageProxies,
+        ...regions.map((country) => ({ name: country + " 家宽" })),
+        { name: "其他 0.5x" },
+    ];
 }
 
 function toYAML(obj: ClashConfig): string {
@@ -97,9 +103,11 @@ function generateArgCombos(): ComboArgs[] {
         FLAGS.forEach((flag, i) => {
             flags[flag] = Boolean(mask & (1 << i));
         });
-        for (const grouptype of GROUPTYPE_VALUES) {
-            combos.push({ flags, grouptype });
-        }
+        for (const lb of [0, 1, 2, 3])
+            for (const adblock of [1, 0, 2]) {
+                combos.push({ flags, variant: { lb, adblock } });
+            }
+        for (const grouptype of GROUPTYPE_VALUES) combos.push({ flags, variant: { grouptype } });
     }
     return combos;
 }
@@ -107,7 +115,7 @@ function generateArgCombos(): ComboArgs[] {
 function runConvert(baseConfig: ClashConfig, args: ComboArgs): ClashConfig {
     const code = readFileSync(CONVERT_FILE, "utf-8");
     const sandbox: VmSandbox = {
-        $arguments: { ...args.flags, grouptype: String(args.grouptype), regex: true },
+        $arguments: { ...args.flags, ...args.variant, regex: true },
         console,
     };
 
@@ -128,7 +136,9 @@ function getShortName(flag: FlagName): string {
 
 function fileNameFromArgs(args: ComboArgs): string {
     const flagParts = FLAGS.map((flag) => `${getShortName(flag)}-${Number(args.flags[flag])}`);
-    return `config_gt-${args.grouptype}_${flagParts.join("_")}.yaml`;
+    const v = args.variant;
+    const prefix = "grouptype" in v ? `gt-${v.grouptype}` : `lb-${v.lb}_adblock-${v.adblock}`;
+    return `config_${prefix}_${flagParts.join("_")}.yaml`;
 }
 
 function ensureDir(dirPath: string): void {
@@ -139,7 +149,9 @@ function ensureDir(dirPath: string): void {
 
 function cleanupLegacyYamlFiles(): void {
     const flagPatterns = FLAGS.map((flag) => `${getShortName(flag)}-\\d`);
-    const currentPattern = new RegExp(`^config_gt-\\d_${flagPatterns.join("_")}\\.yaml$`);
+    const currentPattern = new RegExp(
+        `^config_(?:gt-[012]|lb-[0-3]_adblock-[012])_${flagPatterns.join("_")}\\.yaml$`
+    );
 
     for (const fileName of readdirSync(OUTPUT_DIR)) {
         if (!/^config_.*\.yaml$/.test(fileName)) {
@@ -168,11 +180,43 @@ function resolveLimit(total: number): number {
     return Math.min(parsed, total);
 }
 
+// 只在本地按当前订阅裁剪空组，不向发布目录写入用户数据。
+function generateLocal(profile: string): void {
+    let nodes: ProxyNode[];
+    try {
+        const parsed = YAML.parse(readFileSync(profile, "utf8"), {
+            logLevel: "silent",
+        }) as ClashConfig;
+        nodes = (parsed.proxies ?? []).map(({ name }) => ({ name }));
+    } catch {
+        throw new Error("本地订阅读取失败，请检查路径和 YAML 格式");
+    }
+    if (!nodes.length) throw new Error("本地订阅需要非空 proxies 列表");
+    const flags: FlagArgs = {
+        tun: process.argv.includes("--tun"),
+        quic: process.argv.includes("--quic"),
+        ipv6: process.argv.includes("--ipv6"),
+        fakeip: true,
+        landing: false,
+        full: false,
+        keepalive: false,
+    };
+    const config = runConvert({ proxies: nodes }, { flags, variant: { lb: 0, adblock: 1 } });
+    delete config.proxies;
+    const dir = path.join(BASE_DIR, "local-overrides");
+    ensureDir(dir);
+    const output = path.join(dir, "Clash-Verge.yaml");
+    writeFileSync(output, toYAML(config), "utf8");
+    console.log("已生成本地覆写", output);
+}
+
 export function main(): void {
     if (!existsSync(CONVERT_FILE)) {
         throw new Error("未找到 convert.js，请先运行 npm run build");
     }
 
+    const index = process.argv.indexOf("--profile");
+    if (index !== -1) return generateLocal(process.argv[index + 1]);
     const baseConfig = loadFakeConfig();
     ensureDir(OUTPUT_DIR);
     cleanupLegacyYamlFiles();

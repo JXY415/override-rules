@@ -1,420 +1,152 @@
+import type { BaseProxyGroup, FeatureFlags, ProxyGroup, ProxyNode, ProxyGroupType } from "./types";
+import { commonRegions, icons, regions, strategies, testSettings } from "./constants";
 import {
-    CDN_URL,
-    REPO_REF,
-    REPO_SLUG,
-    LANDING_NODE_MATCHER,
-    LOW_COST_NODE_MATCHER,
-    NODE_SUFFIX,
-    OTHER_COUNTRIES_EXCLUDE_FILTER,
-    PROXY_GROUPS,
-    countriesMeta,
-} from "./constants";
-import type {
-    BuildCountryProxyGroupsInput,
-    BuildProxyGroupsInput,
-    CountryInfoItem,
-    GroupType,
-    ProxyGroup,
-} from "./types";
-import { buildList, isNotNull } from "./utils";
+    parseNodes,
+    invalid,
+    residential,
+    lowCost,
+    regionPattern,
+    knownRegion,
+} from "./node_parser";
+import { businesses, candidates } from "./selectors";
 
-interface BuildGroupByTypeInput {
-    name: string;
-    icon: string;
-    groupType: GroupType;
-    nodeSource: Pick<ProxyGroup, "proxies" | "include-all" | "filter" | "exclude-filter">;
+type Pool = Pick<BaseProxyGroup, "proxies" | "include-all" | "filter" | "exclude-filter">;
+function group(
+    name: string,
+    type: ProxyGroupType,
+    pool: Pool,
+    iconName = name,
+    lb = 1
+): ProxyGroup {
+    const base = { name, icon: icons[iconName], ...pool };
+    if (type === "select") return { ...base, type };
+    const tested = { ...base, ...testSettings, tolerance: 50 };
+    if (type === "load-balance") return { ...tested, type, strategy: strategies[lb - 1] };
+    return { ...tested, type };
 }
 
-/**
- * 根据代理组类型生成对应的代理组配置。
- * 将 groupType 映射为具体的类型字段（select/url-test/load-balance），
- * 并与节点来源字段合并，消除各处重复的 switch 逻辑。
- */
-function buildGroupByType({
-    name,
-    icon,
-    groupType,
-    nodeSource,
-}: BuildGroupByTypeInput): ProxyGroup {
-    switch (groupType) {
-        case 0:
-            return { name, icon, type: "select", ...nodeSource };
-        case 1:
-            return {
-                name,
-                icon,
-                type: "url-test",
-                url: "https://cp.cloudflare.com/generate_204",
-                interval: 60,
-                tolerance: 20,
-                ...nodeSource,
-            };
-        case 2:
-            return {
-                name,
-                icon,
-                type: "load-balance",
-                strategy: "sticky-sessions",
-                url: "https://cp.cloudflare.com/generate_204",
-                interval: 60,
-                tolerance: 20,
-                ...nodeSource,
-            };
+export function buildProxyGroups(proxies: ProxyNode[], flags: FeatureFlags): ProxyGroup[] {
+    const nodes = parseNodes(proxies);
+    const { legacy, regexFilter, landing, lb } = flags;
+    const all = nodes.map((n) => n.name);
+    const pool = (names: string[], filter?: string, exclude = invalid): Pool =>
+        regexFilter
+            ? {
+                  "include-all": true,
+                  ...(filter ? { filter: "(?i)" + filter } : {}),
+                  "exclude-filter": "(?i)" + exclude,
+              }
+            : { proxies: names };
+    const special: ProxyGroup[] = [],
+        regional: ProxyGroup[] = [],
+        chain: ProxyGroup[] = [];
+    const homes = nodes.filter((n) => n.home).map((n) => n.name);
+    const cheap = nodes.filter((n) => n.cheap).map((n) => n.name);
+    const other = nodes.filter((n) => !n.country).map((n) => n.name);
+    if (homes.length) {
+        special.push(
+            group("家宽节点 Auto", "url-test", pool(homes, residential)),
+            group("家宽节点 Select", "select", pool(homes, residential))
+        );
     }
-}
+    if (cheap.length) special.push(group("低倍率节点 Auto", "url-test", pool(cheap, lowCost)));
+    const otherGroup = other.length
+        ? [group("其他地区 Auto", "url-test", pool(other, undefined, invalid + "|" + knownRegion))]
+        : [];
 
-/**
- * 为每个地区生成对应的代理组配置。
- * @param input - 构建地区代理组所需的输入参数
- * @param input.countries - 需要生成代理组的地区名称列表（不含后缀）
- * @param input.landing - 是否启用落地节点模式；启用时将排除落地节点
- * @param input.groupType - 代理组类型：0=select, 1=url-test, 2=load-balance
- * @param input.regexFilter - 是否使用正则过滤模式（`include-all` + `filter`）
- * @param input.countryInfo - 地区节点信息数组，用于非正则模式下直接枚举节点名称
- * @returns 生成的地区代理组配置数组
- */
-export function buildCountryProxyGroups({
-    countries,
-    landing,
-    groupType,
-    regexFilter,
-    countryInfo,
-}: BuildCountryProxyGroupsInput): ProxyGroup[] {
-    const groups: ProxyGroup[] = [];
-
-    const nodesByCountry: Record<string, string[]> | null = !regexFilter
-        ? Object.fromEntries(countryInfo.map((item: CountryInfoItem) => [item.country, item.nodes]))
-        : null;
-
-    for (const country of countries) {
-        const meta = countriesMeta[country];
-        if (!meta) continue;
-
-        const name = `${country}${NODE_SUFFIX}`;
-        const icon = meta.icon;
-
-        const nodeSource = !regexFilter
-            ? { proxies: nodesByCountry?.[country] ?? [] }
-            : {
-                  "include-all": true as const,
-                  filter: meta.pattern,
-                  ...(landing ? { "exclude-filter": LANDING_NODE_MATCHER.pattern } : {}),
-              };
-
-        groups.push(buildGroupByType({ name, icon, groupType, nodeSource }));
+    // 前置代理只选独立节点，不能引用含落地节点的地区组。
+    if (landing && (homes.length || nodes.some((n) => n.dialer === "前置代理"))) {
+        const front = nodes.filter((n) => !n.home && !n.dialer).map((n) => n.name);
+        const bound = nodes
+            .filter((n) => n.dialer)
+            .map((n) => n.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        const excluded =
+            invalid + "|" + residential + (bound.length ? "|^(?:" + bound.join("|") + ")$" : "");
+        const source = regexFilter
+            ? { ...pool([], undefined, excluded), proxies: ["DIRECT"] }
+            : { proxies: ["DIRECT", ...front] };
+        chain.push(group("前置代理", "select", source));
+        if (homes.length) chain.push(group("落地节点", "select", pool(homes, residential)));
     }
 
-    return groups;
-}
-
-export function buildProxyGroups({
-    landing,
-    regexFilter,
-    groupType,
-    countries,
-    countryProxyGroups,
-    lowCostNodes,
-    landingNodes,
-    defaultProxies,
-    defaultProxiesDirect,
-    defaultSelector,
-    defaultFallback,
-    frontProxySelector,
-}: BuildProxyGroupsInput): ProxyGroup[] {
-    const hasTW = countries.includes("台湾");
-    const hasHK = countries.includes("香港");
-    const hasUS = countries.includes("美国");
-
-    const groups: Array<ProxyGroup | null> = [
-        // ========================================
-        // 🚪 入口组
-        // ========================================
-        {
-            name: PROXY_GROUPS.SELECT,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Proxy.png`,
-            type: "select",
-            proxies: defaultSelector,
-        },
-        {
-            name: PROXY_GROUPS.MANUAL,
-            icon: `${CDN_URL}/gh/shindgewongxj/WHATSINStash@master/icon/select.png`,
-            "include-all": true,
-            type: "select",
-        },
-        landing
-            ? {
-                  name: PROXY_GROUPS.FRONT_PROXY,
-                  icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Area.png`,
-                  type: "select",
-                  ...(regexFilter
-                      ? {
-                            "include-all": true,
-                            "exclude-filter": LANDING_NODE_MATCHER.pattern,
-                            proxies: frontProxySelector,
-                        }
-                      : { proxies: frontProxySelector }),
-              }
-            : null,
-        landing
-            ? {
-                  name: PROXY_GROUPS.LANDING,
-                  icon: `${CDN_URL}/gh/Semporia/Hand-Painted-icon@master/Universal/Map.png`,
-                  type: "select",
-                  ...(regexFilter
-                      ? { "include-all": true, filter: LANDING_NODE_MATCHER.pattern }
-                      : { proxies: landingNodes }),
-              }
-            : null,
-
-        // ========================================
-        // 🤖 AI
-        // ========================================
-        {
-            name: PROXY_GROUPS.OPENAI,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png`,
-            type: "select",
-            proxies: buildList(
-                PROXY_GROUPS.SELECT,
-                PROXY_GROUPS.RESIDENTIAL,
-                ...defaultProxies.slice(1)
-            ),
-        },
-        {
-            name: PROXY_GROUPS.CLAUDE,
-            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/04ProxySoft/claude%281%29.png`,
-            type: "select",
-            proxies: buildList(
-                PROXY_GROUPS.SELECT,
-                PROXY_GROUPS.RESIDENTIAL,
-                ...defaultProxies.slice(1)
-            ),
-        },
-        {
-            name: PROXY_GROUPS.AI_CN,
-            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/03CNSoft/deepseek.png`,
-            type: "select",
-            proxies: defaultProxiesDirect,
-        },
-        {
-            name: PROXY_GROUPS.AI_GLOBAL,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/AI.png`,
-            type: "select",
-            proxies: buildList(
-                PROXY_GROUPS.SELECT,
-                PROXY_GROUPS.RESIDENTIAL,
-                ...defaultProxies.slice(1)
-            ),
-        },
-
-        // ========================================
-        // 🎬 流媒体
-        // ========================================
-        {
-            name: PROXY_GROUPS.YOUTUBE,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/YouTube.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.NETFLIX,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Netflix.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.EMBY,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Emby.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.TIKTOK,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/TikTok.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.SPOTIFY,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Spotify.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.BILIBILI,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/bilibili.png`,
-            type: "select",
-            proxies: hasTW && hasHK ? ["DIRECT", "台湾节点", "香港节点"] : defaultProxiesDirect,
-        },
-        {
-            name: PROXY_GROUPS.BAHAMUT,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Bahamut.png`,
-            type: "select",
-            proxies: hasTW
-                ? ["台湾节点", PROXY_GROUPS.SELECT, PROXY_GROUPS.MANUAL, "DIRECT"]
-                : defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.TWITCH,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Twitch.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.EHENTAI,
-            icon: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/icons/Ehentai.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-
-        // ========================================
-        // 💬 社交
-        // ========================================
-        {
-            name: PROXY_GROUPS.TELEGRAM,
-            icon: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/icons/Telegram.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.TWITTER,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Twitter.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.TRUTH_SOCIAL,
-            icon: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/icons/Truth_Social.png`,
-            type: "select",
-            proxies: hasUS
-                ? ["美国节点", PROXY_GROUPS.SELECT, PROXY_GROUPS.MANUAL]
-                : defaultProxies,
-        },
-
-        // ========================================
-        // 💻 科技
-        // ========================================
-        {
-            name: PROXY_GROUPS.GITHUB,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/GitHub.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.GOOGLE,
-            icon: `${CDN_URL}/gh/Orz-3/mini@master/Color/Google.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.APPLE,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Apple_2.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.MICROSOFT,
-            icon: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/icons/Microsoft_Copilot.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.XBOX,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Xbox.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.PIKPAK,
-            icon: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/icons/PikPak.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.SSH,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Server.png`,
-            type: "select",
-            proxies: ["DIRECT", ...defaultProxies],
-        },
-
-        // ========================================
-        // 💰 其它
-        // ========================================
-        {
-            name: PROXY_GROUPS.STATIC_RESOURCES,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Cloudflare.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.CRYPTO,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_1.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-        {
-            name: PROXY_GROUPS.FINAL,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Final.png`,
-            type: "select",
-            proxies: defaultProxies,
-        },
-
-        // ========================================
-        // 🛡️ 系统级
-        // ========================================
-        {
-            name: PROXY_GROUPS.AUTO,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Auto.png`,
-            type: "url-test",
-            url: "https://cp.cloudflare.com/generate_204",
-            proxies: defaultFallback,
-            interval: 60,
-            tolerance: 20,
-        },
-        {
-            name: PROXY_GROUPS.FALLBACK,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Available_1.png`,
-            type: "fallback",
-            url: "https://cp.cloudflare.com/generate_204",
-            proxies: defaultFallback,
-            interval: 60,
-            tolerance: 20,
-        },
-        {
-            name: PROXY_GROUPS.AD_BLOCK,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/AdBlack.png`,
-            type: "select",
-            proxies: ["REJECT", "REJECT-DROP", "DIRECT"],
-        },
-
-        // ========================================
-        // ⚙️ 节点池
-        // ========================================
-        {
-            name: PROXY_GROUPS.RESIDENTIAL,
-            icon: `${CDN_URL}/gh/lige47/QuanX-icon-rule@main/icon/05icon/home.png`,
-            type: "select",
-            "include-all": true,
-            filter: LANDING_NODE_MATCHER.pattern,
-        },
-        lowCostNodes.length > 0 || regexFilter
-            ? buildGroupByType({
-                  name: PROXY_GROUPS.LOW_COST,
-                  icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Lab.png`,
-                  groupType,
-                  nodeSource: !regexFilter
-                      ? { proxies: lowCostNodes }
-                      : { "include-all": true as const, filter: LOW_COST_NODE_MATCHER.pattern },
-              })
-            : null,
-        ...countryProxyGroups,
-        {
-            name: PROXY_GROUPS.OTHER,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Global.png`,
-            type: "select",
-            "include-all": true,
-            "exclude-filter": OTHER_COUNTRIES_EXCLUDE_FILTER,
-        },
+    for (const country of regions) {
+        const members = nodes.filter((n) => n.country === country);
+        if (!members.length || members.length < flags.countryThreshold) continue;
+        const pattern = regionPattern(country);
+        const normal = pool(
+            members.map((n) => n.name),
+            pattern
+        );
+        const name = country + "节点";
+        if (legacy) {
+            const types = ["select", "url-test", "load-balance"] as const;
+            regional.push(group(name, types[flags.groupType], normal, country, 2));
+            continue;
+        }
+        regional.push(group(name + " Auto", "url-test", normal, country));
+        if (!commonRegions.includes(country)) continue;
+        regional.push(group(name + " Select", "select", normal, country));
+        const home = members.filter((n) => n.home).map((n) => n.name);
+        if (home.length) {
+            const hp = pool(home, "^(?=.*(?:" + residential + "))(?=.*" + pattern + ").+$");
+            regional.push(
+                group(country + "家宽 Auto", "url-test", hp, country),
+                group(country + "家宽 Select", "select", hp, country)
+            );
+        }
+        if (lb) regional.push(group(name + " LB", "load-balance", normal, country, lb));
+    }
+    const hasAll = all.length || regexFilter;
+    const auto = hasAll ? [group("自动选择", "url-test", pool(all))] : [];
+    const manual = hasAll ? [group("手动选择", "select", pool(all))] : [];
+    const fallback = hasAll ? [group("故障转移", "fallback", pool(all))] : [];
+    const base = [...auto, ...manual, ...fallback];
+    const pools = [...base, ...chain, ...special, ...regional, ...otherGroup];
+    const available = new Set(["DIRECT", "REJECT", "选择代理", ...pools.map((g) => g.name)]);
+    function select(name: string, options: string[]) {
+        const choices = [...new Set(options.filter((o) => available.has(o)))];
+        return group(name, "select", { proxies: choices });
+    }
+    const groups = [
+        select("选择代理", [
+            ...base.map((g) => g.name),
+            ...regional.map((g) => g.name),
+            ...special.map((g) => g.name),
+            ...otherGroup.map((g) => g.name),
+            "落地节点",
+            "DIRECT",
+        ]),
+        ...auto,
+        ...manual,
+        ...businesses.map((b) => select(b.name, candidates(b, legacy))),
     ];
-
-    return groups.filter(isNotNull);
+    if (flags.adblock) groups.push(select("广告拦截", ["REJECT", "DIRECT"]));
+    groups.push(
+        ...fallback,
+        select("Final", [
+            "选择代理",
+            "DIRECT",
+            "自动选择",
+            "手动选择",
+            "故障转移",
+            ...regional
+                .filter((g) => /^(香港|美国)/.test(g.name) && !g.name.endsWith(" LB"))
+                .map((g) => g.name),
+            "家宽节点 Select",
+            "低倍率节点 Auto",
+        ]),
+        ...chain,
+        ...special,
+        ...regional,
+        ...otherGroup
+    );
+    const children = groups.map((g) => g.name);
+    groups.push(
+        group(
+            "GLOBAL",
+            "select",
+            regexFilter ? { ...pool([]), proxies: children } : { proxies: [...children, ...all] }
+        )
+    );
+    return groups;
 }

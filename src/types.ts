@@ -1,4 +1,6 @@
 export interface ScriptArgs {
+    lb?: string;
+    adblock?: string;
     grouptype?: string;
     loadbalance?: string;
     landing?: string;
@@ -15,6 +17,9 @@ export interface ScriptArgs {
 export type GroupType = 0 | 1 | 2;
 
 export interface FeatureFlags {
+    legacy: boolean;
+    lb: 0 | 1 | 2 | 3;
+    adblock: 0 | 1 | 2;
     groupType: GroupType;
     landing: boolean;
     ipv6Enabled: boolean;
@@ -40,6 +45,7 @@ export type ProxyGroupType = "select" | "url-test" | "load-balance" | "fallback"
 export type LoadBalanceStrategy = "sticky-sessions" | "consistent-hashing" | "round-robin";
 
 export interface BaseProxyGroup {
+    timeout?: number;
     name: string;
     icon?: string;
     proxies?: string[];
@@ -168,60 +174,4 @@ export interface ClashConfig {
     "external-controller"?: string;
     "disable-keep-alive"?: boolean;
     profile?: ClashProfile;
-}
-
-export interface CountryMeta {
-    weight?: number;
-    pattern: string;
-    icon: string;
-}
-
-export interface CountryInfoItem {
-    country: string;
-    nodes: string[];
-}
-
-export interface CaseInsensitiveNodeMatcher {
-    source: string;
-    regex: RegExp;
-    pattern: string;
-}
-
-export interface BaseLists {
-    defaultProxies: string[];
-    defaultProxiesDirect: string[];
-    defaultSelector: string[];
-    defaultFallback: string[];
-    frontProxySelector: string[];
-}
-
-export interface BuildBaseListsInput {
-    landing: boolean;
-    lowCostNodes: string[];
-    countryGroupNames: string[];
-    nonLandingNodes: string[];
-    regexFilter: boolean;
-}
-
-export interface BuildCountryProxyGroupsInput {
-    countries: string[];
-    landing: boolean;
-    groupType: GroupType;
-    regexFilter: boolean;
-    countryInfo: CountryInfoItem[];
-}
-
-export interface BuildProxyGroupsInput {
-    landing: boolean;
-    regexFilter: boolean;
-    groupType: GroupType;
-    countries: string[];
-    countryProxyGroups: ProxyGroup[];
-    lowCostNodes: string[];
-    landingNodes: string[];
-    defaultProxies: string[];
-    defaultProxiesDirect: string[];
-    defaultSelector: string[];
-    defaultFallback: string[];
-    frontProxySelector: string[];
 }

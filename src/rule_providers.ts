@@ -1,133 +1,28 @@
-import { CDN_URL, REPO_REF, REPO_SLUG } from "./constants";
 import type { RuleProvider } from "./types";
-
-export const ruleProviders: Record<string, RuleProvider> = {
-    ADBlock: {
-        type: "http",
-        behavior: "domain",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/217heidai/adblockfilters@main/rules/adblockmihomolite.yaml`,
-        path: "./ruleset/ADBlock.yaml",
-    },
-    StaticResources: {
-        type: "http",
-        behavior: "domain",
-        format: "text",
-        interval: 86400,
-        url: "https://ruleset.skk.moe/Clash/domainset/cdn.txt",
-        path: "./ruleset/StaticResources.txt",
-    },
-    CDNResources: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: "https://ruleset.skk.moe/Clash/non_ip/cdn.txt",
-        path: "./ruleset/CDNResources.txt",
-    },
-    OpenAI: {
-        type: "http",
-        behavior: "classical",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/openai.yaml`,
-        path: "./ruleset/OpenAI.yaml",
-    },
-    Claude: {
-        type: "http",
-        behavior: "classical",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/anthropic.yaml`,
-        path: "./ruleset/Claude.yaml",
-    },
-    AICN: {
-        type: "http",
-        behavior: "classical",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/cn.yaml`,
-        path: "./ruleset/AICN.yaml",
-    },
-    AIGlobal: {
-        type: "http",
-        behavior: "classical",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/VPSDance/ai-proxy-rules@main/rules/clash/global.yaml`,
-        path: "./ruleset/AIGlobal.yaml",
-    },
-    Emby: {
-        type: "http",
-        behavior: "classical",
-        format: "yaml",
-        interval: 86400,
-        url: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Emby/Emby.yaml`,
-        path: "./ruleset/Emby.yaml",
-    },
-    TikTok: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/TikTok.list`,
-        path: "./ruleset/TikTok.list",
-    },
-    EHentai: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/EHentai.list`,
-        path: "./ruleset/EHentai.list",
-    },
-    SteamFix: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/SteamFix.list`,
-        path: "./ruleset/SteamFix.list",
-    },
-    GoogleFCM: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/FirebaseCloudMessaging.list`,
-        path: "./ruleset/FirebaseCloudMessaging.list",
-    },
-    AdditionalFilter: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/AdditionalFilter.list`,
-        path: "./ruleset/AdditionalFilter.list",
-    },
-    AdditionalCDNResources: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/AdditionalCDNResources.list`,
-        path: "./ruleset/AdditionalCDNResources.list",
-    },
-    Crypto: {
-        type: "http",
-        behavior: "classical",
-        format: "text",
-        interval: 86400,
-        url: `${CDN_URL}/gh/${REPO_SLUG}@${REPO_REF}/ruleset/Crypto.list`,
-        path: "./ruleset/Crypto.list",
-    },
-    GFWList: {
-        type: "http",
-        behavior: "domain",
-        format: "yaml",
-        interval: 86400,
-        url: "https://gcore.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt",
-        path: "./ruleset/GFWList.yaml",
-    },
+const sources: Partial<Record<string, [string, RuleProvider["format"]]>> = {
+    GoogleDrive: [
+        "https://raw.githubusercontent.com/elianokk/Shunt_Rules/main/rule/Mihomo/GoogleDrive.mrs",
+        "mrs",
+    ],
+    GFWList: ["https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt", "yaml"],
+    AdFull: [
+        "https://raw.githubusercontent.com/217heidai/adblockfilters/dist/adblockmihomo.yaml",
+        "yaml",
+    ],
+    AdLite: [
+        "https://raw.githubusercontent.com/217heidai/adblockfilters/dist/adblockmihomolite.yaml",
+        "yaml",
+    ],
 };
+export function provider(id: string): RuleProvider {
+    const source = sources[id];
+    const [url, format] = source ?? [`https://surge.bojin.co/geosite/${id}`, "text"];
+    return {
+        type: "http",
+        behavior: source ? "domain" : "classical",
+        format,
+        interval: id.startsWith("Ad") ? 28800 : 86400,
+        url,
+        path: `./ruleset/${id}.${format === "text" ? "list" : format}`,
+    };
+}

@@ -33,7 +33,14 @@ function parseGroupType(args: ScriptArgs): GroupType {
  * @returns 经过解析和类型转换后的功能开关集合 `FeatureFlags`
  */
 export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
+    const lb = parseNumber(args.lb, 0);
+    const ad = parseNumber(args.adblock, 1);
     return {
+        legacy:
+            args.lb === undefined &&
+            (args.grouptype !== undefined || args.loadbalance !== undefined),
+        lb: lb === 1 || lb === 2 || lb === 3 ? lb : 0,
+        adblock: ad === 0 || ad === 2 ? ad : 1,
         groupType: parseGroupType(args),
         landing: parseBool(args.landing),
         ipv6Enabled: parseBool(args.ipv6),

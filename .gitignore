@@ -5,6 +5,8 @@ node_modules/
 convert.js
 convert.min.js
 yamls/
+loon/Loon.lcf
+local-overrides/
 
 # Logs
 npm-debug.log*
