@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
 
           mkdir -p publish/yamls publish/loon
-          cp loon/Loon.lcf publish/loon/Loon.lcf
+          cp loon/Loon.lcf loon/Loon-LB.lcf publish/loon/
 
           cp convert.js publish/convert.js
           cp convert.min.js publish/convert.min.js

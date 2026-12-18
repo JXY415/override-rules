@@ -69,11 +69,11 @@ function section(name: string, blocks: string[][]) {
 }
 
 // 只传入地区占位名称，让共享生成器保留全部筛选器，不读取订阅。
-function groupsAndFilters() {
+function groupsAndFilters(loadBalance: boolean) {
     const coverage = [...regions.map((c) => c + " 家宽"), "低倍率"];
     const groups = buildProxyGroups(
         coverage.map((name) => ({ name })),
-        flags
+        { ...flags, lb: loadBalance ? 1 : 0 }
     ).filter((g) => g.name !== "GLOBAL");
     const gemini = groups.findIndex((g) => g.name === "Gemini");
     if (gemini < 0) throw new Error("缺少 Gemini 策略组");
@@ -98,6 +98,9 @@ function groupsAndFilters() {
             filterNames.set(country + "家宽" + suffix, codes[country] + "_Residential_Filter");
         }
     }
+    for (const country of commonRegions) {
+        filterNames.set(country + "节点 LB", codes[country] + "_Filter");
+    }
     const filters = new Map<string, string>();
     function render(g: ProxyGroup) {
         const fields: string[] = [g.type];
@@ -119,6 +122,8 @@ function groupsAndFilters() {
         }
         if (g.type === "url-test") fields.push("interval = 600", "tolerance = 100");
         if (g.type === "fallback") fields.push("interval = 600", "max-timeout = 3000");
+        if (g.type === "load-balance")
+            fields.push("interval = 600", "algorithm = pcc", "max-timeout = 3000");
         fields.push("img-url = " + g.icon);
         return g.name + " = " + fields.join(",");
     }
@@ -190,14 +195,15 @@ function routing() {
     return [section("Rule", local), section("Remote Rule", remote)];
 }
 
-export function generateLoon() {
-    return [...groupsAndFilters(), ...routing()].join("\n\n") + "\n";
+export function generateLoon({ loadBalance = false } = {}) {
+    return [...groupsAndFilters(loadBalance), ...routing()].join("\n\n") + "\n";
 }
 
 if (require.main === module) {
     const dir = resolve(__dirname, "../../loon");
     mkdirSync(dir, { recursive: true });
-    const output = resolve(dir, "Loon.lcf");
-    writeFileSync(output, generateLoon(), "utf8");
+    const loadBalance = process.argv.includes("--lb");
+    const output = resolve(dir, loadBalance ? "Loon-LB.lcf" : "Loon.lcf");
+    writeFileSync(output, generateLoon({ loadBalance }), "utf8");
     console.log(`已生成 ${output}（仅四个区块）`);
 }

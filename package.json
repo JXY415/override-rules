@@ -14,7 +14,7 @@
     "build": "npm run typecheck && node scripts/build.mjs",
     "generate": "tsx scripts/yaml_generator/generator.ts",
     "generate:loon": "tsx scripts/loon_generator/generator.ts",
-    "artifacts": "npm run build && npm run generate && npm run generate:loon",
+    "artifacts": "npm run build && npm run generate && npm run generate:loon && npm run generate:loon -- --lb",
     "lint": "eslint .",
     "test": "npm run build && node --test tests/*.test.cjs",
     "lint:fix": "eslint . --fix",

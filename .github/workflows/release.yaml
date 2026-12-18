@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
 
           mkdir -p publish/yamls publish/loon
-          cp loon/Loon.lcf publish/loon/Loon.lcf
+          cp loon/Loon.lcf loon/Loon-LB.lcf publish/loon/
 
           cp convert.js publish/convert.js
           cp convert.min.js publish/convert.min.js
@@ -146,9 +146,10 @@ jobs:
           
           ---
           
-          Loon.lcf 仅包含分流和策略组相关的四个区块，请按区块替换，勿作为完整配置导入。
+          两个 Loon 文件均只包含四个区块，请按区块替换，勿作为完整配置导入。
 
-          - Loon 片段 (当前版本)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/loon/Loon.lcf`
+          - [Loon 默认版（关闭负载均衡）](https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/loon/Loon.lcf)
+          - [Loon 负载均衡版（PCC）](https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/loon/Loon-LB.lcf)
 
           - JS 覆写 (最新版, 推荐)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}/convert.min.js`
           - JS 覆写 (当前版本)：`https://cdn.jsdelivr.net/gh/${{ github.repository }}@${{ env.VERSION }}/convert.min.js`
@@ -166,6 +167,7 @@ jobs:
             convert.min.js
             yamls.tar.gz
             loon/Loon.lcf
+            loon/Loon-LB.lcf
 
       - name: Purge jsDelivr cache
         run: |

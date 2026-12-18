@@ -6,6 +6,7 @@ convert.js
 convert.min.js
 yamls/
 loon/Loon.lcf
+loon/Loon-LB.lcf
 local-overrides/
 
 # Logs

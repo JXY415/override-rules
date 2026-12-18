@@ -13,6 +13,37 @@ const filters = new Map(
 );
 const remote = lines.filter((line) => line.startsWith("https://"));
 
+test("Loon 负载均衡默认关闭，开启 PCC 仅增加六个地区组和候选项", () => {
+    const enabled = generateLoon({ loadBalance: true });
+    assert.doesNotMatch(config, /节点 LB|load-balance/);
+    const groups = enabled.split("\n").filter((line) => line.includes(" = load-balance,"));
+    const regions = ["香港", "美国", "日本", "新加坡", "台湾", "韩国"];
+    const codes = ["HK", "US", "JP", "SG", "TW", "KR"];
+    assert.equal(groups.length, regions.length);
+    for (const [i, region] of regions.entries()) {
+        const name = region + "节点 LB";
+        assert.ok(
+            groups[i].startsWith(
+                name +
+                    " = load-balance," +
+                    codes[i] +
+                    "_Filter,interval = 600,algorithm = pcc,max-timeout = 3000,img-url = https://"
+            )
+        );
+        for (const parent of ["选择代理", "YouTube", "游戏下载"]) {
+            const line = enabled.split("\n").find((row) => row.startsWith(parent + " = "));
+            assert.ok(line.includes("," + name + ","));
+        }
+    }
+    const original = enabled
+        .split("\n")
+        .filter((row) => !groups.includes(row))
+        .join("\n")
+        .replace(/,(香港|美国|日本|新加坡|台湾|韩国)节点 LB/g, "");
+    assert.equal(original, config);
+    assert.equal(generateLoon(), config);
+});
+
 test("Loon 默认启用 Lite，Full 仅作注释，个人 ASN 订阅不进入片段", () => {
     assert.match(
         config,

@@ -201,11 +201,12 @@ function generateLocal(profile: string): void {
         full: false,
         keepalive: false,
     };
-    const config = runConvert({ proxies: nodes }, { flags, variant: { lb: 0, adblock: 1 } });
+    const lb = process.argv.includes("--lb") ? 1 : 0;
+    const config = runConvert({ proxies: nodes }, { flags, variant: { lb, adblock: 1 } });
     delete config.proxies;
     const dir = path.join(BASE_DIR, "local-overrides");
     ensureDir(dir);
-    const output = path.join(dir, "Clash-Verge.yaml");
+    const output = path.join(dir, lb ? "Clash-Verge-LB.yaml" : "Clash-Verge.yaml");
     writeFileSync(output, toYAML(config), "utf8");
     console.log("已生成本地覆写", output);
 }
