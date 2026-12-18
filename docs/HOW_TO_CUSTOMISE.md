@@ -32,12 +32,12 @@ npm run lint
 npm run artifacts
 ```
 
-`npm test` 构建 JS 并验证两端配置。只预览 Loon 时运行 `npm run generate:loon`。全量构建输出 `convert.js`、`convert.min.js`、`yamls/` 和 `loon/Loon.lcf`。静态检查后还应在客户端核对远程规则加载、默认出口、空组和插件引用。
+`npm test` 构建 JS 并验证两端配置。单独生成 Loon 默认版用 `npm run generate:loon`，PCC 版用 `npm run generate:loon -- --lb`。全量构建输出 `convert.js`、`convert.min.js`、`yamls/`、`loon/Loon.lcf` 和 `loon/Loon-LB.lcf`。静态检查后还应在客户端核对远程规则加载、默认出口、空组和插件引用。
 
 个人配置放在 Git 忽略的 `local-overrides/`。公开片段只生成 Proxy Group、Remote Filter、Rule 和 Remote Rule。保持个人订阅、凭据、证书和自用补充规则在本地。
 
 ## 工作流
 
 - 推送到 main 且涉及 `src/**`、`scripts/**` 或预览工作流自身时，[预览工作流](../.github/workflows/preview.yaml) 更新 preview 分支。
-- [正式发布工作流](../.github/workflows/release.yaml) 由 `src-vX.Y.Z` 标签触发，更新 dist 分支并生成版本附件。Loon.lcf 可单独下载。
+- [正式发布工作流](../.github/workflows/release.yaml) 由 `src-vX.Y.Z` 标签触发，更新 dist 分支并生成版本附件。两个分支的 `loon/` 目录均包含默认版和 PCC 版，正式版附件也分别提供这两个文件。
 - 两个产物分支都包含 `manifest.json`，可以按相对路径和 SHA-256 检查文件。源码分支无需跟踪生成文件。

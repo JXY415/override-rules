@@ -13,7 +13,12 @@
 
 **Loon 分流与策略组**
 
-1. 获取 [预览版](https://github.com/JXY415/override-rules/blob/preview/loon/Loon.lcf) 或 [正式版](https://github.com/JXY415/override-rules/blob/dist/loon/Loon.lcf)。本地开发可运行 `npm run generate:loon`，输出为 `loon/Loon.lcf`。生成器不读取个人配置或订阅。
+| 版本 | 预览分支 | 正式分支 | 本地生成 |
+|---|---|---|---|
+| 默认关闭负载均衡 | [Loon.lcf](https://github.com/JXY415/override-rules/blob/preview/loon/Loon.lcf) | [Loon.lcf](https://github.com/JXY415/override-rules/blob/dist/loon/Loon.lcf) | `npm run generate:loon` |
+| PCC 负载均衡 | [Loon-LB.lcf](https://github.com/JXY415/override-rules/blob/preview/loon/Loon-LB.lcf) | [Loon-LB.lcf](https://github.com/JXY415/override-rules/blob/dist/loon/Loon-LB.lcf) | `npm run generate:loon -- --lb` |
+
+1. 选择一个版本下载，或在本地生成后打开 `loon/` 下的对应文件。生成器不读取个人配置或订阅。
 2. 备份现有配置，分别替换 `[Proxy Group]`、`[Remote Filter]`、`[Rule]`、`[Remote Rule]` 四段，保留下一段的标题。片段不能作为完整配置导入。替换前请另存这四段中的个人规则，替换后按需加回。
 3. 检查地区组是否有可用节点，以及插件是否引用旧组名。需要完整版广告过滤时，在 `[Remote Rule]` 中注释 Lite 行并取消 Full 行的注释。两者只启用一项。
 
@@ -44,6 +49,13 @@ npm run generate -- --profile "D:\path\profile.yaml" --tun --quic
 ```
 
 输出为 `local-overrides/Clash-Verge.yaml`，仅用于订阅的合并覆写，不含代理凭据及节点列表。仅支持内含 `proxies` 的本地 YAML。可按需省去 `--tun`、`--quic` 或添加 `--ipv6`。已生成的组会用正则匹配更新后的节点。地区、家宽或低倍率组有增减时，重新生成并替换覆写。
+
+### 可选的地区负载均衡
+
+两端默认关闭。开启后，香港、美国、日本、新加坡、台湾、韩国各增加一个「节点 LB」，与普通节点 Auto 使用同一地区筛选器。Auto、Select 和原有首选项保持不变。在「选择代理」或[支持 LB 的业务组](docs/ROUTING.md)里选中地区 LB 后才使用负载均衡。
+
+- Clash 动态覆写使用 `lb=1`，通用 YAML 选择 `config_lb-1_` 开头的版本。按本地订阅生成时在上述命令末尾加 `--lb`，另存为 `local-overrides/Clash-Verge-LB.yaml`，使用一致性哈希。
+- Loon 运行 `npm run generate:loon -- --lb`，另存为 `loon/Loon-LB.lcf`。使用 [PCC](https://nsloon.app/docs/Policy/policygroup/)，相同主机名使用同一节点。两个版本仅 `[Proxy Group]` 不同，使用同版本筛选器时只需替换该段。默认发布的 `loon/Loon.lcf` 不含 LB。
 
 **SubStore**
 
@@ -98,7 +110,7 @@ proxies:
 
 ### 关于自动生成的 YAML 格式覆写
 
-`npm run artifacts` 生成 JS、`yamls/` 下的覆写文件和 `loon/Loon.lcf`。静态覆写固定使用正则模式，不包含构建用的模拟节点。订阅缺少某地区时，静态组可能为空。适合需要完整预置组的客户端，若要自动隐藏空组请使用 JS。
+`npm run artifacts` 生成 JS、`yamls/` 下的覆写文件以及 `loon/Loon.lcf` 和 `loon/Loon-LB.lcf`。静态覆写固定使用正则模式，不包含构建用的模拟节点。订阅缺少某地区时，静态组可能为空。适合需要完整预置组的客户端，若要自动隐藏空组请使用 JS。
 
 新文件名用 `lb-{0|1|2|3}_adblock-{0|1|2}`，其余七个开关各取 0 或 1。保留旧 `gt-{0|1|2}` 文件名，旧组合默认 Lite。新版共 1536 种，旧版 384 种。
 
