@@ -83,7 +83,7 @@ test("默认顺序、图标、候选、兜底和压缩产物", () => {
     const ids = config.rules.filter((r) => r.startsWith("RULE-SET")).map((r) => r.split(",")[1]);
     assert.deepEqual(
         ids,
-        "AdLite openai anthropic google-gemini category-ai-cn category-ai-!cn binance okx redotpay bybit category-cryptocurrency youtube netflix disney category-emby tiktok twitch spotify bilibili bahamut ehentai category-porn telegram twitter category-social-media-!cn category-communication microsoft@cn github onedrive GoogleDrive pikpak category-dev steam@cn category-game-platforms-download@cn category-games-!cn@cn category-game-platforms-download steam xbox category-games-!cn category-entertainment googlefcm google-play@cn google apple microsoft GFWList cn".split(
+        "AdLite openai anthropic google-gemini category-ai-cn category-ai-!cn binance okx redotpay bybit category-cryptocurrency youtube netflix disney category-emby tiktok twitch spotify bilibili bahamut ehentai category-porn telegram twitter category-social-media-!cn category-communication microsoft@cn github onedrive GoogleDrive pikpak steam@cn category-game-platforms-download@cn category-games-!cn@cn category-game-platforms-download steam xbox googlefcm google-play@cn google apple microsoft category-dev category-games-!cn category-entertainment GFWList cn".split(
             " "
         )
     );

@@ -58,8 +58,8 @@ const ruleTitles: Record<string, string> = {
     telegram: "社交通信",
     "microsoft@cn": "开发与云服务",
     "steam@cn": "游戏平台",
-    "category-entertainment": "国际娱乐",
     googlefcm: "系统服务",
+    "category-dev": "综合业务分类",
     GFWList: "通用代理",
     cn: "国内直连",
 };
