@@ -68,14 +68,16 @@ Clash 先直连私有地址，默认拒绝 UDP 443（`quic=true` 取消此项）
 | 8 | ehentai、category-porn | Private |
 | 9 | telegram、twitter、category-social-media-!cn、category-communication | Telegram、X、海外社交、海外通信 |
 | 10 | microsoft@cn | DIRECT |
-| 11 | github、onedrive、GoogleDrive、pikpak、category-dev | GitHub、OneDrive、Google Drive、PikPak、开发服务 |
+| 11 | github、onedrive、GoogleDrive、pikpak | GitHub、OneDrive、Google Drive、PikPak |
 | 12 | steam@cn、category-game-platforms-download@cn、category-games-!cn@cn | DIRECT |
-| 13 | category-game-platforms-download、steam、xbox、category-games-!cn | 游戏下载、Steam、Xbox、海外游戏 |
-| 14 | category-entertainment | 国际娱乐 |
-| 15 | googlefcm、google-play@cn | DIRECT |
-| 16 | google、apple、microsoft | 谷歌服务、苹果服务、微软服务 |
+| 13 | category-game-platforms-download、steam、xbox | 游戏下载、Steam、Xbox |
+| 14 | googlefcm、google-play@cn | DIRECT |
+| 15 | google、apple、microsoft | 谷歌服务、苹果服务、微软服务 |
+| 16 | category-dev、category-games-!cn、category-entertainment | 开发服务、海外游戏、国际娱乐 |
 | 17 | GFWList | 选择代理 |
 | 18 | cn | DIRECT |
+
+系统服务优先于开发服务、海外游戏和国际娱乐。例如 `bag.itunes.apple.com` 同时命中苹果和国际娱乐时，使用苹果服务。Apple Music 和 Apple TV 的重叠域名也按此顺序处理。
 
 IP 规则中，私有地址直连，TELEGRAM 和 NETFLIX 分别交给对应服务组。这三项带 `no-resolve`。CN 直连并允许解析，剩余流量交给 Final。Loon 在本地 `[Rule]` 中声明这些规则，Clash 在域名列表后处理服务 IP、CN 和 MATCH。
 
