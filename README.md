@@ -4,7 +4,7 @@
 
 基于 [powerfullz/override-rules](https://github.com/powerfullz/override-rules) 定制。Clash（Mihomo）和 Sub-Store 可使用动态 JS 或静态 YAML 覆写，Loon 提供可复制到现有配置的四个区块。两端共用业务分流、策略组和节点筛选定义。
 
-- 使用 [Bojin](https://surge.bojin.co/) 应用列表、Shunt_Rules 的 Google Drive MRS、Loyalsoldier 的 GFWList 和 MMDB、217heidai 广告规则。节点订阅仍由用户提供。
+- 使用 [Bojin](https://surge.bojin.co/) 应用列表、elianokk/ruleset 的 Google Drive MRS、Loyalsoldier 的 GFWList 和 MMDB、217heidai 广告规则。节点订阅仍由用户提供。
 - 默认同时提供 Auto、Select 和家宽选择。支持按地区负载均衡、链式代理、广告开关和 15 个地区。没有对应节点的分组会从动态结果隐藏。
 - 地区识别采用简洁单层关键词（国旗、全称、城市/专线别名、代码、单字），仅对易与线路后缀冲突的土耳其 `TR` 做防串组，与 Loon 过滤写法一致。JS 和 YAML 使用相同逻辑。
 - 查看[策略组默认项、候选节点、分流顺序与两端差异](docs/ROUTING.md)。
@@ -22,7 +22,7 @@
 2. 备份现有配置，分别替换 `[Proxy Group]`、`[Remote Filter]`、`[Rule]`、`[Remote Rule]` 四段，保留下一段的标题。片段不能作为完整配置导入。替换前请另存这四段中的个人规则，替换后按需加回。
 3. 检查地区组是否有可用节点，以及插件是否引用旧组名。需要完整版广告过滤时，在 `[Remote Rule]` 中注释 Lite 行并取消 Full 行的注释。两者只启用一项。
 
-- 默认沿用 Clash 的策略组、图标和规则顺序，另保留 [Apple Intelligence](https://github.com/Badakonpro/AppleIntelligence-Rules)。广告使用 217heidai Lite，Google Drive 使用 Shunt_Rules 的 LSR，GFWList 使用 Loyalsoldier 的两列规则。广告排在订阅规则首位，插件仍可能先匹配。
+- 默认沿用 Clash 的策略组、图标和规则顺序，另保留 [Apple Intelligence](https://github.com/Badakonpro/AppleIntelligence-Rules)。广告使用 217heidai Lite，Google Drive 使用 elianokk/ruleset 的 LSR，GFWList 使用 Loyalsoldier 的两列规则。广告排在订阅规则首位，插件仍可能先匹配。
 - 部分 Bojin 列表含 `DOMAIN-WILDCARD`，按 [Loon 规则文档](https://nsloon.app/docs/Rule/) 需要 build 1008 或更高。服务 IP 分类依赖原有的 Loyalsoldier Country.mmdb。
 - 采用 600 秒测速间隔和 100 毫秒容差，测速地址沿用原配置。15 个地区均预先生成，订阅缺少对应节点时部分组可能为空。检查原有插件等是否引用旧组名，例如 `美国节点Auto` 现为 `美国节点 Auto`。
 

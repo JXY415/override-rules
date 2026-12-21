@@ -81,14 +81,14 @@ Clash 先直连私有地址，默认拒绝 UDP 443（`quic=true` 取消此项）
 
 IP 规则中，私有地址直连，TELEGRAM 和 NETFLIX 分别交给对应服务组。这三项带 `no-resolve`。CN 直连并允许解析，剩余流量交给 Final。Loon 在本地 `[Rule]` 中声明这些规则，Clash 在域名列表后处理服务 IP、CN 和 MATCH。
 
-独立服务优先于大类。例如 Google Drive 命中共享域名时也可能接管其他 Google 请求。自建媒体服务器若未被 category-emby 收录，会继续匹配后续规则。广告组选择 DIRECT 会直接放行命中的请求。要让流量继续匹配后续规则，请关闭广告订阅。
+独立服务优先于大类。Google Drive 列表优先于谷歌服务，未收录的域名继续匹配后续规则。自建媒体服务器若未被 category-emby 收录，会继续匹配后续规则。广告组选择 DIRECT 会直接放行命中的请求。要让流量继续匹配后续规则，请关闭广告订阅。
 
 ## 规则来源与数据库
 
 | 用途 | Clash | Loon |
 |---|---|---|
 | 常规分类 | [Bojin](https://surge.bojin.co/) 的 `geosite/<分类名>` 文本 | 同源，部分列表含 DOMAIN-WILDCARD |
-| Google Drive | [Shunt_Rules MRS](https://raw.githubusercontent.com/elianokk/Shunt_Rules/main/rule/Mihomo/GoogleDrive.mrs) | [Shunt_Rules LSR](https://raw.githubusercontent.com/elianokk/Shunt_Rules/main/rule/Loon/GoogleDrive.lsr) |
+| Google Drive | [elianokk/ruleset MRS](https://raw.githubusercontent.com/elianokk/ruleset/main/Mihomo/Google%20Drive.mrs) | [elianokk/ruleset LSR](https://raw.githubusercontent.com/elianokk/ruleset/main/Loon/Google%20Drive.lsr) |
 | 通用代理 | [Loyalsoldier YAML](https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt) | [Loyalsoldier 两列规则](https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/gfw.txt) |
 | 广告 | [217heidai](https://github.com/217heidai/adblockfilters) 的 Mihomo YAML | 同项目 Loon 列表 |
 | Apple Intelligence | 无独立组 | [Badakonpro](https://github.com/Badakonpro/AppleIntelligence-Rules) |
