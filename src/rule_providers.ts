@@ -1,7 +1,7 @@
 import type { RuleProvider } from "./types";
 const sources: Partial<Record<string, [string, RuleProvider["format"]]>> = {
     GoogleDrive: [
-        "https://raw.githubusercontent.com/elianokk/Shunt_Rules/main/rule/Mihomo/GoogleDrive.mrs",
+        "https://raw.githubusercontent.com/elianokk/ruleset/main/Mihomo/Google%20Drive.mrs",
         "mrs",
     ],
     GFWList: ["https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt", "yaml"],

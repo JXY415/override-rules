@@ -13,8 +13,7 @@ const appleIcon =
 const urls: Record<string, string> = {
     AdLite: "https://raw.githubusercontent.com/217heidai/adblockfilters/dist/adblockloonlite.list",
     AdFull: "https://raw.githubusercontent.com/217heidai/adblockfilters/dist/adblockloon.list",
-    GoogleDrive:
-        "https://raw.githubusercontent.com/elianokk/Shunt_Rules/main/rule/Loon/GoogleDrive.lsr",
+    GoogleDrive: "https://raw.githubusercontent.com/elianokk/ruleset/main/Loon/Google%20Drive.lsr",
     GFWList: "https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/gfw.txt",
     AppleIntelligence:
         "https://raw.githubusercontent.com/Badakonpro/AppleIntelligence-Rules/main/AppleIntelligence.list",
